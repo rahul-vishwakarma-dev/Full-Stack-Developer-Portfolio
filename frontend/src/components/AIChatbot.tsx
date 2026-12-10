@@ -17,7 +17,6 @@ import { caseStudies } from '@/data/case-studies';
 import { runAgent, summarize, type ChatAction } from '@/lib/chat-agent';
 import { highlightSection } from '@/lib/ai-highlight';
 
-const _gk = () => atob('Z3NrX3FPUzRpVUlBaE41VkR5NGhoaTBxV0dkeWIzRllha2Q0cUJCT3NHMVpKdnU4Z0JhakhJQUk=');
 function getGreeting(): string {
   const h = new Date().getHours();
   if (h < 12) return 'Good morning';
@@ -285,7 +284,6 @@ export default function AIChatbot() {
       const result = await runAgent(
         apiMessages,
         {
-          apiKey: _gk(),
           pathname,
           search,
           navigate: (path) => navigate(path),
@@ -328,7 +326,7 @@ export default function AIChatbot() {
       // Summarize if context is getting long
       if (needsSummarization()) {
         try {
-          const summary = await summarize(_gk(), apiMessages.slice(0, -10));
+          const summary = await summarize(apiMessages.slice(0, -10));
           if (summary) saveSummary(summary);
         } catch {}
       }

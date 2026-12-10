@@ -18,7 +18,8 @@ import {
 } from '@/data/resume-data';
 import { availability, capabilityMap, caseStudies } from '@/data/case-studies';
 
-const GROQ_API_URL = 'https://api.groq.com/openai/v1/chat/completions';
+// Server-side proxy (api/chat.ts) that holds the Groq key.
+const CHAT_API_URL = '/api/chat';
 const MODEL = 'openai/gpt-oss-120b';
 const MAX_TOOL_ROUNDS = 4;
 
@@ -209,7 +210,6 @@ export interface AgentResult {
 }
 
 export interface AgentEnv {
-  apiKey: string;
   navigate: (path: string) => void;
   highlight: (section: string, label: string) => Promise<boolean>;
   pathname: string;
@@ -278,7 +278,7 @@ async function runTool(call: ToolCall, env: AgentEnv, result: AgentResult): Prom
   }
 }
 
-async function callModel(apiKey: string, messages: ApiMessage[], withTools: boolean, final: boolean, lean = false) {
+async function callModel(messages: ApiMessage[], withTools: boolean, final: boolean, lean = false) {
   const body: Record<string, unknown> = {
     model: MODEL,
     messages,
@@ -290,9 +290,9 @@ async function callModel(apiKey: string, messages: ApiMessage[], withTools: bool
     body.tools = TOOLS;
     body.tool_choice = final ? 'none' : 'auto';
   }
-  const res = await fetch(GROQ_API_URL, {
+  const res = await fetch(CHAT_API_URL, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
   if (!res.ok) {
@@ -336,7 +336,7 @@ export async function runAgent(
   for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
     let msg;
     try {
-      msg = await callModel(env.apiKey, messages, withTools, round === MAX_TOOL_ROUNDS, lean);
+      msg = await callModel(messages, withTools, round === MAX_TOOL_ROUNDS, lean);
     } catch (e) {
       // Bad request: drop optional params first, then tools, so chat still works.
       const status = (e as { status?: number }).status;
@@ -369,9 +369,8 @@ export async function runAgent(
 }
 
 /** Plain one-shot completion (used for conversation summaries). */
-export async function summarize(apiKey: string, history: { role: 'user' | 'assistant'; content: string }[]): Promise<string> {
+export async function summarize(history: { role: 'user' | 'assistant'; content: string }[]): Promise<string> {
   const msg = await callModel(
-    apiKey,
     [
       { role: 'system', content: 'You summarise chats concisely.' },
       ...history,
